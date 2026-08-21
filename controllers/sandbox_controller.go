@@ -30,6 +30,7 @@ import (
 	k8serrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/apimachinery/pkg/util/intstr"
@@ -376,6 +377,9 @@ type SandboxReconciler struct {
 //+kubebuilder:rbac:groups=core,resources=pods,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=core,resources=services,verbs=get;list;watch;create;update;patch;delete
 //+kubebuilder:rbac:groups=core,resources=persistentvolumeclaims,verbs=get;list;watch;create;update;patch;delete
+//+kubebuilder:rbac:groups=core,resources=secrets,verbs=get;list;watch;create;update;patch;delete
+// KubeVirt VirtualMachine/VirtualMachineInstance RBAC lives in
+// controllers/kubevirt (optional ClusterRole agent-sandbox-controller-kubevirt).
 //+kubebuilder:rbac:groups=core,resources=events,verbs=create;patch
 //+kubebuilder:rbac:groups=events.k8s.io,resources=events,verbs=create;patch
 //+kubebuilder:rbac:groups=coordination.k8s.io,resources=leases,verbs=get;list;watch;create;update;patch
@@ -492,7 +496,7 @@ func (r *SandboxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 			r.recreateBackoff.clear(req.NamespacedName)
 			setSandboxExpiredCondition(sandbox)
 			result.RequeueAfter = immediateRequeueDelay
-		}
+
 		if recreateRequeue > 0 && (result.RequeueAfter == 0 || recreateRequeue < result.RequeueAfter) {
 			result.RequeueAfter = recreateRequeue
 		}
@@ -547,6 +551,7 @@ func (r *SandboxReconciler) reconcileChildResources(ctx context.Context, sandbox
 
 	var allErrors error
 	var conditionErrors error
+	result := ctrl.Result{}
 
 	// recordChildErr routes a child-resource reconcile error. It always feeds the
 	// condition error set (so the Ready condition reflects the failure), but a
@@ -568,8 +573,21 @@ func (r *SandboxReconciler) reconcileChildResources(ctx context.Context, sandbox
 		allErrors = errors.Join(allErrors, err)
 	}
 
-	// Reconcile PVCs from volumeClaimTemplates
+	// Reconcile PVCs from volumeClaimTemplates (common to both backends)
 	recordChildErr(r.reconcilePVCs(ctx, sandbox, nameHash))
+
+	if sandbox.Spec.RuntimeBackend == sandboxv1beta1.RuntimeBackendVirtualMachine {
+		vmRequeue, vmErr := r.reconcileVirtualMachine(ctx, sandbox, nameHash)
+		if vmErr != nil {
+			recordChildErr(vmErr)
+		}
+		if k8serrors.IsConflict(vmErr) {
+			return vmRequeue, &childResourceConflictError{err: conditionErrors}
+		}
+		// VM backend sets its own conditions (see updateStatusFromVMI) and has
+		// no Pod/Service routing; skip the Pod path below entirely.
+		return vmRequeue, allErrors
+	}
 
 	pod, recreateRequeue, podErr := r.reconcilePod(ctx, sandbox, nameHash, wd)
 	if isMultipleSandboxPodsError(podErr) {
@@ -2692,10 +2710,16 @@ func (r *SandboxReconciler) SetupWithManager(mgr ctrl.Manager, concurrentWorkers
 		return err
 	}
 
+	// Unstructured prototype for VirtualMachine watches
+	vmProto := &unstructured.Unstructured{}
+	vmProto.SetGroupVersionKind(kubevirtVMGVK)
+
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&sandboxv1beta1.Sandbox{}, builder.WithPredicates(r.sandboxCreationMetricsPredicate())).
 		Owns(&corev1.Pod{}, builder.WithPredicates(labelSelectorPredicate)).
 		Owns(&corev1.Service{}, builder.WithPredicates(labelSelectorPredicate)).
+		Owns(&corev1.Secret{}, builder.WithPredicates(labelSelectorPredicate)).
+		Owns(vmProto, builder.WithPredicates(labelSelectorPredicate)).
 		WithOptions(controller.Options{MaxConcurrentReconciles: concurrentWorkers}).
 		Complete(r)
 }

@@ -1553,7 +1553,9 @@ func compareSandboxBlueprint(template *extensionsv1beta1.SandboxTemplate, actual
 		compareVolumeClaimTemplates(template, actualSandboxSpec.VolumeClaimTemplates) &&
 		equality.Semantic.DeepEqual(template.Spec.Service, actualSandboxSpec.Service) &&
 		normalizeFailedPodPolicy(template.Spec.FailedPodPolicy) ==
-			normalizeFailedPodPolicy(actualSandboxSpec.FailedPodPolicy)
+			normalizeFailedPodPolicy(actualSandboxSpec.FailedPodPolicy) &&
+		normalizeRuntimeBackend(template.Spec.RuntimeBackend) ==
+			normalizeRuntimeBackend(actualSandboxSpec.RuntimeBackend)
 }
 
 func normalizeFailedPodPolicy(policy sandboxv1beta1.FailedPodPolicy) sandboxv1beta1.FailedPodPolicy {
@@ -1561,6 +1563,13 @@ func normalizeFailedPodPolicy(policy sandboxv1beta1.FailedPodPolicy) sandboxv1be
 		return sandboxv1beta1.FailedPodPolicyRetain
 	}
 	return policy
+}
+
+func normalizeRuntimeBackend(backend sandboxv1beta1.RuntimeBackend) sandboxv1beta1.RuntimeBackend {
+	if backend == "" {
+		return sandboxv1beta1.RuntimeBackendPod
+	}
+	return backend
 }
 
 // sandboxWarmPoolLabelIndexer extracts the warmPoolSandboxLabel value for the
