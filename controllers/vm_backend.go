@@ -188,14 +188,14 @@ type vmDomainCPU struct {
 }
 
 type vmDomainDevices struct {
-	Disks        []vmDisk        `json:"disks"`
-	Filesystems  []vmFilesystem  `json:"filesystems,omitempty"`
-	Interfaces   []vmInterface   `json:"interfaces"`
+	Disks       []vmDisk       `json:"disks"`
+	Filesystems []vmFilesystem `json:"filesystems,omitempty"`
+	Interfaces  []vmInterface  `json:"interfaces"`
 }
 
 // vmFilesystem is a KubeVirt virtiofs share (Secret/ConfigMap hot-refresh path).
 type vmFilesystem struct {
-	Name    string         `json:"name"`
+	Name     string         `json:"name"`
 	Virtiofs map[string]any `json:"virtiofs"`
 }
 
@@ -298,7 +298,7 @@ func appendVMSecretFilesystems(filesystems []vmFilesystem, volumes []vmVolume, m
 			continue
 		}
 		filesystems = append(filesystems, vmFilesystem{
-			Name:    m.Name,
+			Name:     m.Name,
 			Virtiofs: map[string]any{},
 		})
 		volumes = append(volumes, secretVolume(m.Name, m.SecretName, m.DefaultMode))
@@ -722,7 +722,7 @@ func vmContainerImage(sandbox *sandboxv1beta1.Sandbox) string {
 }
 
 func vmLabels(sandbox *sandboxv1beta1.Sandbox, nameHash string) map[string]string {
-	labels := map[string]string{sandboxLabel: nameHash}
+	labels := map[string]string{sandboxv1beta1.SandboxNameHashLabel: nameHash}
 	for k, v := range sandbox.Spec.PodTemplate.ObjectMeta.Labels {
 		if !isSystemLabel(k) {
 			labels[k] = v
@@ -960,7 +960,7 @@ func (r *SandboxReconciler) updateStatusFromVMI(ctx context.Context, sandbox *sa
 		sandbox.Status.PodIPs = nil
 	}
 	sandbox.Status.NodeName = nodeName
-	sandbox.Status.LabelSelector = fmt.Sprintf("%s=%s", sandboxLabel, NameHash(sandbox.Name))
+	sandbox.Status.LabelSelector = fmt.Sprintf("%s=%s", sandboxv1beta1.SandboxNameHashLabel, NameHash(sandbox.Name))
 
 	setVMIPhaseCondition(sandbox, phase)
 	return nil

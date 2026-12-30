@@ -57,10 +57,10 @@ type sandboxVolumeMeta struct {
 // vmSecretMount describes a Secret volumeMount on the first container for
 // attachment as a KubeVirt secret virtio disk.
 type vmSecretMount struct {
-	Name       string
-	MountPath  string
-	SecretName string
-	Serial     string
+	Name        string
+	MountPath   string
+	SecretName  string
+	Serial      string
 	DefaultMode *int32
 }
 
@@ -122,7 +122,7 @@ func (r *SandboxReconciler) createSandboxMetaSecret(ctx context.Context, sandbox
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      secretName,
 			Namespace: sandbox.Namespace,
-			Labels:    map[string]string{sandboxLabel: nameHash},
+			Labels:    map[string]string{sandboxv1beta1.SandboxNameHashLabel: nameHash},
 		},
 		StringData: map[string]string{
 			sandboxMetaEnvKey:     buildSandboxEnvFile(sandbox),

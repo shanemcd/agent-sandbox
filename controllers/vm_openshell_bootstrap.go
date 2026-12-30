@@ -192,7 +192,7 @@ func (r *SandboxReconciler) ensureOpenshellBootstrapPod(ctx context.Context, san
 			Name:      name,
 			Namespace: sandbox.Namespace,
 			Labels: map[string]string{
-				sandboxLabel: nameHash,
+				sandboxv1beta1.SandboxNameHashLabel: nameHash,
 			},
 			Annotations: map[string]string{
 				openshellSandboxIDAnnotation: sandboxID,
@@ -280,7 +280,7 @@ func (r *SandboxReconciler) upsertOpenshellSATokenSecret(
 			ObjectMeta: metav1.ObjectMeta{
 				Name:        secretName,
 				Namespace:   sandbox.Namespace,
-				Labels:      map[string]string{sandboxLabel: nameHash},
+				Labels:      map[string]string{sandboxv1beta1.SandboxNameHashLabel: nameHash},
 				Annotations: annotations,
 			},
 			Type: corev1.SecretTypeOpaque,
@@ -302,7 +302,7 @@ func (r *SandboxReconciler) upsertOpenshellSATokenSecret(
 	if existing.Labels == nil {
 		existing.Labels = map[string]string{}
 	}
-	existing.Labels[sandboxLabel] = nameHash
+	existing.Labels[sandboxv1beta1.SandboxNameHashLabel] = nameHash
 	if existing.Annotations == nil {
 		existing.Annotations = map[string]string{}
 	}

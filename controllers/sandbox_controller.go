@@ -496,7 +496,7 @@ func (r *SandboxReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ct
 			r.recreateBackoff.clear(req.NamespacedName)
 			setSandboxExpiredCondition(sandbox)
 			result.RequeueAfter = immediateRequeueDelay
-
+		}
 		if recreateRequeue > 0 && (result.RequeueAfter == 0 || recreateRequeue < result.RequeueAfter) {
 			result.RequeueAfter = recreateRequeue
 		}
@@ -551,7 +551,6 @@ func (r *SandboxReconciler) reconcileChildResources(ctx context.Context, sandbox
 
 	var allErrors error
 	var conditionErrors error
-	result := ctrl.Result{}
 
 	// recordChildErr routes a child-resource reconcile error. It always feeds the
 	// condition error set (so the Ready condition reflects the failure), but a
@@ -577,16 +576,16 @@ func (r *SandboxReconciler) reconcileChildResources(ctx context.Context, sandbox
 	recordChildErr(r.reconcilePVCs(ctx, sandbox, nameHash))
 
 	if sandbox.Spec.RuntimeBackend == sandboxv1beta1.RuntimeBackendVirtualMachine {
-		vmRequeue, vmErr := r.reconcileVirtualMachine(ctx, sandbox, nameHash)
+		vmResult, vmErr := r.reconcileVirtualMachine(ctx, sandbox, nameHash)
 		if vmErr != nil {
 			recordChildErr(vmErr)
 		}
 		if k8serrors.IsConflict(vmErr) {
-			return vmRequeue, &childResourceConflictError{err: conditionErrors}
+			return vmResult.RequeueAfter, &childResourceConflictError{err: conditionErrors}
 		}
 		// VM backend sets its own conditions (see updateStatusFromVMI) and has
 		// no Pod/Service routing; skip the Pod path below entirely.
-		return vmRequeue, allErrors
+		return vmResult.RequeueAfter, allErrors
 	}
 
 	pod, recreateRequeue, podErr := r.reconcilePod(ctx, sandbox, nameHash, wd)
