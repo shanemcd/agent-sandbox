@@ -165,8 +165,7 @@ type vmContainerDisk struct {
 
 // vmSecretVolume is the KubeVirt Secret volume source (files as virtio disk).
 type vmSecretVolume struct {
-	SecretName  string `json:"secretName"`
-	DefaultMode *int32 `json:"defaultMode,omitempty"`
+	SecretName string `json:"secretName"`
 }
 
 type vmPVCVolume struct {
@@ -252,12 +251,11 @@ func pvcVolume(name, claimName string) vmVolume {
 	}
 }
 
-func secretVolume(name, secretName string, defaultMode *int32) vmVolume {
+func secretVolume(name, secretName string, _ *int32) vmVolume {
 	return vmVolume{
 		Name: name,
 		Secret: &vmSecretVolume{
-			SecretName:  secretName,
-			DefaultMode: defaultMode,
+			SecretName: secretName,
 		},
 	}
 }

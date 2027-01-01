@@ -319,8 +319,6 @@ func TestAppendVMSecretDisks(t *testing.T) {
 	assert.Equal(t, "openshellclienttls", disks[1].Serial)
 	require.NotNil(t, volumes[1].Secret)
 	assert.Equal(t, "openshell-client-tls", volumes[1].Secret.SecretName)
-	require.NotNil(t, volumes[1].Secret.DefaultMode)
-	assert.Equal(t, int32(0o400), *volumes[1].Secret.DefaultMode)
 }
 
 func TestAppendVMSecretFilesystemsSkipsISOForSAToken(t *testing.T) {
