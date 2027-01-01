@@ -188,9 +188,10 @@ type vmDomainCPU struct {
 }
 
 type vmDomainDevices struct {
-	Disks       []vmDisk       `json:"disks"`
-	Filesystems []vmFilesystem `json:"filesystems,omitempty"`
-	Interfaces  []vmInterface  `json:"interfaces"`
+	Disks       []vmDisk            `json:"disks"`
+	Filesystems []vmFilesystem      `json:"filesystems,omitempty"`
+	Interfaces  []vmInterface       `json:"interfaces,omitempty"`
+	AutoattachVSOCK *bool           `json:"autoattachVSOCK,omitempty"`
 }
 
 // vmFilesystem is a KubeVirt virtiofs share (Secret/ConfigMap hot-refresh path).
@@ -731,6 +732,14 @@ func vmLabels(sandbox *sandboxv1beta1.Sandbox, nameHash string) map[string]strin
 	return labels
 }
 
+func vmAutoattachVSOCK(sandbox *sandboxv1beta1.Sandbox) *bool {
+	if sandbox.Spec.PodTemplate.ObjectMeta.Annotations["openshell.io/vsock"] == "true" {
+		value := true
+		return &value
+	}
+	return nil
+}
+
 const (
 	defaultVMCPUCores = int64(2)
 	defaultVMMemory   = "2048Mi"
@@ -836,6 +845,7 @@ func buildVirtualMachineObject(sandbox *sandboxv1beta1.Sandbox, vmName string, c
 				Name:       "default",
 				Masquerade: map[string]any{},
 			}},
+			AutoattachVSOCK: vmAutoattachVSOCK(sandbox),
 		},
 		Resources: vmDomainResources{
 			Requests: cfg.Resources.Requests,
