@@ -174,7 +174,8 @@ type vmPVCVolume struct {
 
 type vmInterface struct {
 	Name       string         `json:"name"`
-	Masquerade map[string]any `json:"masquerade"`
+	Masquerade map[string]any `json:"masquerade,omitempty"`
+	Bridge     map[string]any `json:"bridge,omitempty"`
 }
 
 type vmNetwork struct {
@@ -840,8 +841,8 @@ func buildVirtualMachineObject(sandbox *sandboxv1beta1.Sandbox, vmName string, c
 			Disks:       disks,
 			Filesystems: filesystems,
 			Interfaces: []vmInterface{{
-				Name:       "default",
-				Masquerade: map[string]any{},
+				Name:  "default",
+				Bridge: map[string]any{},
 			}},
 			AutoattachVSOCK: vmAutoattachVSOCK(sandbox),
 		},
